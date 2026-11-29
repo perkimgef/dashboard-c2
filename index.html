@@ -377,7 +377,8 @@ async function load() {
         };
       });
     // Tanggal posisi data diambil dari kolom data_per di sheet (cukup diisi di satu baris)
-    const perRaw = data.rows.map((r) => r.data_per).find((v) => v != null && String(v).trim() !== '');
+    const perKey = fields.find((f) => f.replace(/[^a-z]/g, '') === 'dataper') || 'data_per';
+    const perRaw = data.rows.map((r) => r[perKey]).find((v) => v != null && String(v).trim() !== '');
     const perDate = parseDate(perRaw);
     el('lastUpdate').textContent = perDate
       ? 'Data per ' + perDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
