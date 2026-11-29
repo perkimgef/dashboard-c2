@@ -315,7 +315,7 @@ async function fetchCsv() {
   return { fields: out.meta.fields || [], rows: out.data };
 }
 
-function fetchJsonp() {
+function fetchJsonp(tq) {
   return new Promise((resolve, reject) => {
     const cb = '__gviz_' + Date.now();
     const s = document.createElement('script');
@@ -328,17 +328,24 @@ function fetchJsonp() {
         return;
       }
       const cols = resp.table.cols.map((c) => String(c.label || c.id || '').trim().toLowerCase());
+      const ids = resp.table.cols.map((c) => c.id);
       const rows = resp.table.rows.map((r) => {
         const o = {};
         cols.forEach((name, k) => { const cell = r.c[k]; o[name] = cell ? (cell.v != null ? cell.v : cell.f) : null; });
         return o;
       });
-      resolve({ fields: cols, rows });
+      resolve({ fields: cols, ids, rows });
     };
     s.onerror = () => { cleanup(); reject(new Error('skrip Google Sheets gagal dimuat')); };
-    s.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json%3BresponseHandler:${cb}&headers=1&sheet=${encodeURIComponent(SHEET_NAME)}&_=${Date.now()}`;
+    s.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json%3BresponseHandler:${cb}&headers=1&sheet=${encodeURIComponent(SHEET_NAME)}${tq ? '&tq=' + encodeURIComponent(tq) : ''}&_=${Date.now()}`;
     document.head.appendChild(s);
   });
+}
+
+function colLetter(i) {
+  let n = i + 1, out = '';
+  while (n > 0) { const m = (n - 1) % 26; out = String.fromCharCode(65 + m) + out; n = Math.floor((n - 1) / 26); }
+  return out;
 }
 
 async function load() {
@@ -377,8 +384,17 @@ async function load() {
         };
       });
     // Tanggal posisi data diambil dari kolom data_per di sheet (cukup diisi di satu baris)
-    const perKey = fields.find((f) => f.replace(/[^a-z]/g, '') === 'dataper') || 'data_per';
-    const perRaw = data.rows.map((r) => r[perKey]).find((v) => v != null && String(v).trim() !== '');
+    const perIdx = fields.findIndex((f) => f.replace(/[^a-z]/g, '') === 'dataper');
+    let perRaw = perIdx < 0 ? null : data.rows.map((r) => r[fields[perIdx]]).find((v) => v != null && String(v).trim() !== '');
+    if (perIdx >= 0 && perRaw == null) {
+      // Google kadang mengosongkan sel tanggal bila kolomnya dianggap bertipe lain;
+      // ambil ulang khusus kolom data_per agar tipenya terbaca sebagai tanggal.
+      try {
+        const col = (data.ids && data.ids[perIdx]) || colLetter(perIdx);
+        const one = await fetchJsonp(`select ${col} where ${col} is not null limit 1`);
+        if (one.rows.length) perRaw = one.rows[0][one.fields[0]];
+      } catch (e) { /* biarkan kosong */ }
+    }
     const perDate = parseDate(perRaw);
     el('lastUpdate').textContent = perDate
       ? 'Data per ' + perDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
