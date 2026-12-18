@@ -446,13 +446,15 @@ const sum = (rows, k) => rows.reduce((a, r) => a + r[k], 0);
 
 // ====== Scorecard per unit kerja ======
 const UNIT_ORDER = ['PIKP', 'KIL', 'KKPI', 'SDEMP', 'KKSDA'];
-const UNIT_ICON = {
-  PIKP: '<svg viewBox="0 0 40 40" class="h-10 w-10" aria-hidden="true"><path d="M5 18 20 6l15 12" fill="none" stroke="#1e3a8a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 16v6" stroke="#1e3a8a" stroke-width="3.2" stroke-linecap="round"/><path d="M31 16v6" stroke="#1e3a8a" stroke-width="3.2" stroke-linecap="round"/><path d="M8 25c3-2.5 5-2.5 8 0s5 2.5 8 0 5-2.5 8 0" fill="none" stroke="#f59e0b" stroke-width="2.6" stroke-linecap="round"/><path d="M8 30c3-2.5 5-2.5 8 0s5 2.5 8 0 5-2.5 8 0" fill="none" stroke="#14b8a6" stroke-width="2.6" stroke-linecap="round"/><path d="M8 35c3-2.5 5-2.5 8 0s5 2.5 8 0 5-2.5 8 0" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round"/></svg>',
-  KIL: '<svg viewBox="0 0 40 40" class="h-10 w-10" aria-hidden="true"><path d="M8 8 32 32M32 8 8 32" stroke="#f97316" stroke-width="3" stroke-linecap="round"/><circle cx="8" cy="8" r="3.2" fill="#14b8a6"/><circle cx="32" cy="8" r="3.2" fill="#14b8a6"/><circle cx="8" cy="32" r="3.2" fill="#14b8a6"/><circle cx="32" cy="32" r="3.2" fill="#14b8a6"/><circle cx="20" cy="20" r="5.5" fill="#fff" stroke="#1e3a8a" stroke-width="3"/></svg>',
-  KKPI: '<svg viewBox="0 0 40 40" class="h-10 w-10" aria-hidden="true"><path d="M7 14a13 13 0 0 1 26 0" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/><circle cx="15" cy="22" r="7" fill="none" stroke="#2563eb" stroke-width="3.2"/><circle cx="25" cy="22" r="7" fill="none" stroke="#0ea5e9" stroke-width="3.2"/><path d="M8 35h24" stroke="#22c55e" stroke-width="3" stroke-linecap="round"/></svg>',
-  SDEMP: '<svg viewBox="0 0 40 40" class="h-10 w-10" aria-hidden="true"><path d="M5 25 20 32l15-7" fill="none" stroke="#1e3a8a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M5 30 20 37l15-7" fill="none" stroke="#14b8a6" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M5 20 20 27l15-7" fill="none" stroke="#0ea5e9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M8 9 20 4l12 5-12 6z" fill="#d6a243"/><path d="M21 6.5l-3.5 4h3l-1.5 4 4.5-5h-3z" fill="#1e3a8a"/></svg>',
-  KKSDA: '<svg viewBox="0 0 40 40" class="h-10 w-10" aria-hidden="true"><path d="M20 3 12 13h4l-6 8h5l-6 8h22l-6-8h5l-6-8h4z" fill="#22c55e"/><path d="M20 29v5M20 34l-7 4M20 34l7 4" fill="none" stroke="#0ea5e9" stroke-width="3" stroke-linecap="round"/></svg>',
+const UNIT_NAME = {
+  PIKP: 'Perumahan, Infrastruktur dan Kawasan Permukiman',
+  KIL: 'Konektivitas Infrastruktur dan Logistik',
+  KKPI: 'Kemitraan dan Keterpaduan Infrastruktur',
+  SDEMP: 'Sumber Daya Energi, Mineral dan Pertambangan',
+  KKSDA: 'Kehutanan dan Konservasi Sumber Daya Alam',
 };
+const UNIT_ICON = Object.fromEntries(Object.keys(UNIT_NAME).map((k) =>
+  [k, `<img src="logos/${k.toLowerCase()}.png" alt="Logo ${k}" width="40" height="40" class="h-10 w-10 shrink-0 object-contain">`]));
 
 function renderUnits() {
   const m = el('fMak').value, c = el('fCat').value, u = el('fUke').value;
@@ -465,7 +467,7 @@ function renderUnits() {
     const p = pct(real, eff);
     const active = u === k;
     return `<button type="button" data-unit="${esc(k)}" aria-pressed="${active}"
-      title="${esc(k)}: realisasi Rp ${fmtFull.format(real)} dari pagu efektif Rp ${fmtFull.format(eff)}"
+      title="${esc(UNIT_NAME[k] ? k + ' – ' + UNIT_NAME[k] : k)}: realisasi Rp ${fmtFull.format(real)} dari pagu efektif Rp ${fmtFull.format(eff)}"
       class="lift card text-left px-4 py-3.5 ${active ? 'ring-2 ring-indigo-400 border-indigo-200' : ''}">
       <div class="flex items-center gap-2.5">${UNIT_ICON[k] || '<span class="h-10 w-10 rounded-full bg-indigo-50"></span>'}<span class="text-2xl font-bold text-slate-600">${esc(k)}</span></div>
       <p class="mt-2 text-base tabular-nums whitespace-nowrap"><span class="font-semibold text-emerald-600">${fmtM(real)}</span><span class="mx-1.5 text-slate-300">|</span><span class="font-semibold text-indigo-500">${pctTxt(p)}</span></p>
