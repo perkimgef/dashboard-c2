@@ -144,6 +144,13 @@
     </div>
   </section>
 
+  <!-- Realisasi per akun -->
+  <section class="reveal card p-6">
+    <h2 class="text-lg font-semibold text-slate-900"><span class="dot bg-emerald-500"></span>Realisasi per Akun</h2>
+    <p class="text-sm text-slate-400 mt-1 mb-4">Pagu efektif vs realisasi tiap akun (MAK), diurutkan dari realisasi terbesar · mengikuti filter di atas</p>
+    <div id="akunBox" class="relative" style="height:420px"><canvas id="akunChart"></canvas></div>
+  </section>
+
   <!-- Charts -->
   <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
     <div class="reveal card p-6 flex flex-col">
@@ -259,7 +266,7 @@ function parseDate(v) {
 // ====== State ======
 let RAW = [];
 let DATE_COL = null;
-let lineChart, barChart, pieChart;
+let lineChart, barChart, pieChart, akunChart;
 const PIE_COLORS = ['#4f46e5', '#14b8a6', '#f59e0b', '#f43f5e', '#8b5cf6', '#0ea5e9', '#84cc16', '#64748b'];
 Chart.defaults.font.family = '"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif';
 Chart.defaults.font.size = 13;
@@ -491,6 +498,7 @@ function render() {
   renderLine(rows);
   renderBar(rows);
   renderPie(rows);
+  renderAkun(rows);
   renderTable(rows);
 }
 
@@ -552,6 +560,51 @@ function renderLine(rows) {
   };
   if (lineChart) { swapData(lineChart, cfg.data); } else { lineChart = new Chart(el('lineChart'), cfg); }
 }
+
+function renderAkun(rows) {
+  const g = new Map();
+  rows.forEach((r) => {
+    const o = g.get(r.mak) || { eff: 0, real: 0, names: new Map() };
+    o.eff += r.pagu_eff; o.real += r.realisasi;
+    if (r.akun) o.names.set(r.akun, (o.names.get(r.akun) || 0) + 1);
+    g.set(r.mak, o);
+  });
+  const items = [...g.entries()]
+    .filter(([, o]) => o.eff || o.real)
+    .map(([mak, o]) => ({ mak, eff: o.eff, real: o.real, name: [...o.names.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '' }))
+    .sort((a, b) => b.real - a.real || b.eff - a.eff);
+  const short = (t) => (t.length > 30 ? t.slice(0, 29) + '…' : t);
+  const labels = items.map((o) => (o.name ? `${o.mak} · ${short(o.name)}` : o.mak));
+  el('akunBox').style.height = Math.max(260, items.length * 40 + 70) + 'px';
+  const data = {
+    labels,
+    datasets: [
+      { label: 'Pagu efektif', data: items.map((o) => o.eff), backgroundColor: '#c7d2fe', borderRadius: 6, barPercentage: 0.9, categoryPercentage: 0.8 },
+      { label: 'Realisasi', data: items.map((o) => o.real), backgroundColor: '#10b981', borderRadius: 6, barPercentage: 0.9, categoryPercentage: 0.8 },
+    ],
+  };
+  akunRef = items;
+  if (akunChart) { swapData(akunChart, data); akunChart.resize(); return; }
+  akunChart = new Chart(el('akunChart'), {
+    type: 'bar', data,
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, padding: 16, font: { size: 13 } } },
+        tooltip: { callbacks: {
+          title: (items) => { const o = akunRef[items[0].dataIndex]; return o ? (o.name ? `${o.mak} – ${o.name}` : o.mak) : ''; },
+          label: (ctx) => `${ctx.dataset.label}: Rp ${fmtFull.format(ctx.parsed.x)}`,
+          afterBody: (items) => { const o = akunRef[items[0].dataIndex]; return o ? 'Serapan: ' + pctTxt(pct(o.real, o.eff)) : ''; },
+        } },
+      },
+      scales: {
+        x: { ticks: { callback: (v) => rpShort(v), color: '#64748b', font: { size: 12 } }, grid: { color: '#f1f5f9' }, border: { display: false }, beginAtZero: true },
+        y: { ticks: { color: '#334155', font: { size: 12 } }, grid: { display: false }, border: { display: false } },
+      },
+    },
+  });
+}
+let akunRef = [];
 
 function renderBar(rows) {
   const byCat = new Map();
