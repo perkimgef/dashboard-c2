@@ -148,7 +148,7 @@
   <section class="reveal card p-6">
     <h2 class="text-lg font-semibold text-slate-900"><span class="dot bg-emerald-500"></span>Realisasi per Akun</h2>
     <p class="text-sm text-slate-400 mt-1 mb-4">Pagu efektif vs realisasi tiap akun (MAK), diurutkan dari realisasi terbesar · mengikuti filter di atas</p>
-    <div id="akunBox" class="relative" style="height:420px"><canvas id="akunChart"></canvas></div>
+    <div id="akunBox" class="relative" style="height:360px"><canvas id="akunChart"></canvas></div>
   </section>
 
   <!-- Charts -->
@@ -573,33 +573,31 @@ function renderAkun(rows) {
     .filter(([, o]) => o.eff || o.real)
     .map(([mak, o]) => ({ mak, eff: o.eff, real: o.real, name: [...o.names.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '' }))
     .sort((a, b) => b.real - a.real || b.eff - a.eff);
-  const short = (t) => (t.length > 30 ? t.slice(0, 29) + '…' : t);
-  const labels = items.map((o) => (o.name ? `${o.mak} · ${short(o.name)}` : o.mak));
-  el('akunBox').style.height = Math.max(260, items.length * 40 + 70) + 'px';
+  const labels = items.map((o) => o.mak);
   const data = {
     labels,
     datasets: [
-      { label: 'Pagu efektif', data: items.map((o) => o.eff), backgroundColor: '#c7d2fe', borderRadius: 6, barPercentage: 0.9, categoryPercentage: 0.8 },
-      { label: 'Realisasi', data: items.map((o) => o.real), backgroundColor: '#10b981', borderRadius: 6, barPercentage: 0.9, categoryPercentage: 0.8 },
+      { label: 'Pagu efektif', data: items.map((o) => o.eff), backgroundColor: '#c7d2fe', borderRadius: 6, barPercentage: 0.9, categoryPercentage: 0.75 },
+      { label: 'Realisasi', data: items.map((o) => o.real), backgroundColor: '#10b981', borderRadius: 6, barPercentage: 0.9, categoryPercentage: 0.75 },
     ],
   };
   akunRef = items;
-  if (akunChart) { swapData(akunChart, data); akunChart.resize(); return; }
+  if (akunChart) { swapData(akunChart, data); return; }
   akunChart = new Chart(el('akunChart'), {
     type: 'bar', data,
     options: {
-      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      responsive: true, maintainAspectRatio: false,
       plugins: {
         legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, padding: 16, font: { size: 13 } } },
         tooltip: { callbacks: {
           title: (items) => { const o = akunRef[items[0].dataIndex]; return o ? (o.name ? `${o.mak} – ${o.name}` : o.mak) : ''; },
-          label: (ctx) => `${ctx.dataset.label}: Rp ${fmtFull.format(ctx.parsed.x)}`,
+          label: (ctx) => `${ctx.dataset.label}: Rp ${fmtFull.format(ctx.parsed.y)}`,
           afterBody: (items) => { const o = akunRef[items[0].dataIndex]; return o ? 'Serapan: ' + pctTxt(pct(o.real, o.eff)) : ''; },
         } },
       },
       scales: {
-        x: { ticks: { callback: (v) => rpShort(v), color: '#64748b', font: { size: 12 } }, grid: { color: '#f1f5f9' }, border: { display: false }, beginAtZero: true },
-        y: { ticks: { color: '#334155', font: { size: 12 } }, grid: { display: false }, border: { display: false } },
+        y: { ticks: { callback: (v) => rpShort(v), color: '#64748b', font: { size: 12 } }, grid: { color: '#f1f5f9' }, border: { display: false }, beginAtZero: true },
+        x: { ticks: { color: '#334155', font: { size: 12 }, autoSkip: false, maxRotation: 45, minRotation: 0 }, grid: { display: false }, border: { display: false } },
       },
     },
   });
