@@ -182,10 +182,6 @@
         <div class="flex gap-2"><dt class="font-semibold text-slate-700 shrink-0">ncs</dt><dd class="text-slate-500">Non-Consulting Service</dd></div>
       </dl>
     </div>
-    <div class="reveal card p-6 lg:col-span-2">
-      <h2 class="text-lg font-semibold text-slate-900 mb-4"><span class="dot bg-indigo-500"></span><span id="lineTitle">Tren realisasi</span></h2>
-      <div class="chart-box"><canvas id="lineChart"></canvas></div>
-    </div>
   </section>
 
   <!-- Table -->
@@ -266,7 +262,7 @@ function parseDate(v) {
 // ====== State ======
 let RAW = [];
 let DATE_COL = null;
-let lineChart, barChart, pieChart, akunChart;
+let barChart, pieChart, akunChart;
 const PIE_COLORS = ['#4f46e5', '#14b8a6', '#f59e0b', '#f43f5e', '#8b5cf6', '#0ea5e9', '#84cc16', '#64748b'];
 Chart.defaults.font.family = '"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif';
 Chart.defaults.font.size = 13;
@@ -495,7 +491,6 @@ function render() {
   const rows = filtered();
   renderUnits();
   renderKpi(rows);
-  renderLine(rows);
   renderBar(rows);
   renderPie(rows);
   renderAkun(rows);
@@ -515,51 +510,6 @@ function renderKpi(rows) {
 
 const axisMoney = { ticks: { callback: (v) => rpShort(v), color: '#64748b', font: { size: 12 } }, grid: { color: '#f1f5f9' }, border: { display: false }, beginAtZero: true };
 const tipMoney = { callbacks: { label: (ctx) => `${ctx.dataset.label}: Rp ${fmtFull.format(ctx.parsed.y ?? ctx.parsed)}` } };
-
-function renderLine(rows) {
-  let labels, datasets;
-  if (DATE_COL) {
-    // Tren kumulatif realisasi per bulan berdasarkan kolom tanggal
-    el('lineTitle').textContent = 'Tren realisasi kumulatif per bulan';
-    const byMonth = new Map();
-    rows.filter((r) => r.date).forEach((r) => {
-      const k = `${r.date.getFullYear()}-${String(r.date.getMonth() + 1).padStart(2, '0')}`;
-      byMonth.set(k, (byMonth.get(k) || 0) + r.realisasi);
-    });
-    const keys = [...byMonth.keys()].sort();
-    let run = 0;
-    labels = keys.map((k) => new Date(k + '-01').toLocaleDateString('id-ID', { month: 'short', year: 'numeric' }));
-    datasets = [
-      { label: 'Realisasi kumulatif', data: keys.map((k) => (run += byMonth.get(k))), borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,.10)', fill: true, tension: 0, borderWidth: 2.5, pointRadius: 3.5, pointBackgroundColor: '#fff', pointBorderWidth: 2 },
-      { label: 'Pagu efektif', data: keys.map(() => sum(rows, 'pagu_eff')), borderColor: '#14b8a6', borderDash: [6, 4], borderWidth: 2, pointRadius: 0, fill: false },
-    ];
-  } else {
-    // Sheet tidak punya kolom tanggal: tampilkan realisasi kumulatif mengikuti urutan akun (mak)
-    el('lineTitle').textContent = 'Realisasi kumulatif per akun (mak)';
-    const byMak = new Map();
-    rows.forEach((r) => {
-      const o = byMak.get(r.mak) || { real: 0, eff: 0 };
-      o.real += r.realisasi; o.eff += r.pagu_eff; byMak.set(r.mak, o);
-    });
-    const keys = [...byMak.keys()].sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
-    let rr = 0, re = 0;
-    labels = keys;
-    datasets = [
-      { label: 'Realisasi kumulatif', data: keys.map((k) => (rr += byMak.get(k).real)), borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,.10)', fill: true, tension: 0, borderWidth: 2.5, pointRadius: 3.5, pointBackgroundColor: '#fff', pointBorderWidth: 2 },
-      { label: 'Pagu efektif kumulatif', data: keys.map((k) => (re += byMak.get(k).eff)), borderColor: '#14b8a6', borderDash: [6, 4], borderWidth: 2, pointRadius: 2, fill: false, tension: 0 },
-    ];
-  }
-  const cfg = {
-    type: 'line',
-    data: { labels, datasets },
-    options: {
-      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, padding: 16, font: { size: 13 } } }, tooltip: tipMoney },
-      scales: { y: { ...axisMoney, ticks: { ...axisMoney.ticks }, grid: { ...axisMoney.grid } }, x: { ticks: { color: '#64748b', font: { size: 12 } }, grid: { display: false }, border: { display: false } } },
-    },
-  };
-  if (lineChart) { swapData(lineChart, cfg.data); } else { lineChart = new Chart(el('lineChart'), cfg); }
-}
 
 function renderAkun(rows) {
   const g = new Map();
